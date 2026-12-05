@@ -4,7 +4,6 @@
    to run first (both files are in the same registerContentScripts entry) */
 
 passkeySupport.evaluate().then(plan => {
-  console.log(plan, plan.uv || plan.conditionalMediation || plan.caps);
   if (plan && (plan.uv || plan.conditionalMediation || plan.caps)) {
     passkeySupport.injects(plan);
   }

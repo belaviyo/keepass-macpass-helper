@@ -74,6 +74,8 @@
           <input type="button" id="kwpass-db" value="Select Database" title="Add one or more database files to the internal storage">
           <input type="button" id="kwpass-key" value="Select Key File" title="Add one or more key files to the internal storage">
         </div>
+        <!-- fallback picker for browsers without window.showOpenFilePicker (e.g. Firefox) -->
+        <input type="file" id="kwpass-picker" multiple hidden>
       </div>
     </div>
     <div class="panel" data-engine="none">

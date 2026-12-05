@@ -532,26 +532,45 @@ chrome.permissions.contains({
   origins: ['<all_urls>']
 }, granted => granted && document.getElementById('permission').classList.add('hidden'));
 
-// add one or more database files to the internal storage
-document.getElementById('kwpass-db').addEventListener('click', async () => {
-  try {
-    const before = (await kwpass.resolveMeta()).active;
+// pick one or more files; Chromium gets File System Access handles (write-back
+// support), Firefox falls back to a hidden input and gets null handles
+const openFiles = async () => {
+  if (window.showOpenFilePicker) {
     const handles = await window.showOpenFilePicker({
       multiple: true
     });
-    for (const handle of handles) {
-      const bytes = await read(await handle.getFile());
+    return Promise.all(handles.map(async handle => ({handle, file: await handle.getFile()})));
+  }
+  const input = document.getElementById('kwpass-picker');
+  return new Promise(resolve => {
+    input.onchange = () => resolve([...input.files].map(file => ({handle: null, file})));
+    input.oncancel = () => resolve([]);
+    input.click();
+  });
+};
+
+// add one or more database files to the internal storage
+document.getElementById('kwpass-db').addEventListener('click', async () => {
+  try {
+    // open the picker first, while the user activation is still fresh
+    const files = await openFiles();
+    if (files.length === 0) {
+      return;
+    }
+    const before = (await kwpass.resolveMeta()).active;
+    for (const {handle, file} of files) {
+      const bytes = await read(file);
       const {db} = await kwpass.attach(bytes, null, handle, null);
       await kwpass.patchMeta(meta => {
         meta.files[String(db)] = {
           type: 'database',
-          name: handle.name,
+          name: file.name,
           key: null
         };
       });
     }
     renderFiles();
-    toast(handles.length === 1 ? 'Database is stored' : handles.length + ' databases are stored');
+    toast(files.length === 1 ? 'Database is stored' : files.length + ' databases are stored');
     // the cached password belongs to the previous database
     if ((await kwpass.resolveMeta()).active !== before) {
       chrome.storage.session.remove('kw:password');
@@ -572,16 +591,17 @@ document.getElementById('kwpass-key').addEventListener('click', async () => {
     if (Object.values(meta.files).some(o => o.type === 'database') === false) {
       return toast('Select a database first');
     }
-    const handles = await window.showOpenFilePicker({
-      multiple: true
-    });
-    for (const handle of handles) {
-      const bytes = await read(await handle.getFile());
+    const handles = await openFiles();
+    if (handles.length === 0) {
+      return;
+    }
+    for (const {handle, file} of handles) {
+      const bytes = await read(file);
       const key = await kwpass.file.write(bytes, handle);
       await kwpass.patchMeta(m => {
         m.files[String(key)] = {
           type: 'key',
-          name: handle.name
+          name: file.name
         };
       });
     }
